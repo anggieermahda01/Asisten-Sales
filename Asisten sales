@@ -1,0 +1,1072 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Asisten cerdas sales</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .tab-active { border-bottom: 3px solid #2563eb; color: #2563eb; font-weight: 700; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 pb-24">
+
+  <!-- MODUL 1: LAYAR LOGIN -->
+  <div id="loginScreen" class="min-h-screen flex flex-col justify-center p-4 max-w-md mx-auto">
+    <div class="bg-white rounded-2xl shadow-md border border-slate-200 p-5 space-y-4">
+      <div class="text-center space-y-1">
+        <div class="w-11 h-11 bg-blue-600 text-white rounded-xl flex items-center justify-center mx-auto font-bold text-lg shadow">AC</div>
+        <h1 class="text-lg font-bold text-slate-800">Asisten cerdas sales</h1>
+        <p class="text-xs text-slate-500">Masuk dengan akun yang telah disiapkan</p>
+      </div>
+
+      <div class="space-y-2">
+        <label class="block text-xs font-semibold text-slate-600">Pilih Akun Aktif:</label>
+        <div id="loginAccountList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+      </div>
+
+      <p class="text-[11px] text-slate-400 text-center border-t pt-3">
+        Pembuatan & pengeditan akun sales dikelola oleh HRD / Manager di menu <b>Akun & Jam</b> setelah masuk.
+      </p>
+    </div>
+  </div>
+
+  <!-- APLIKASI UTAMA -->
+  <div id="mainApp" class="hidden">
+    <!-- HEADER -->
+    <header class="bg-blue-600 text-white px-4 py-3 sticky top-0 z-30 shadow-md">
+      <div class="flex justify-between items-center max-w-md mx-auto gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <h1 class="text-base font-bold truncate">Asisten cerdas sales</h1>
+            <span id="headerRoleBadge" class="text-[10px] bg-blue-800 px-1.5 py-0.5 rounded uppercase font-semibold"></span>
+          </div>
+          <p class="text-[11px] text-blue-100 truncate" id="headerSubInfo"></p>
+        </div>
+        <button onclick="logoutUser()" class="bg-blue-700 hover:bg-blue-800 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-blue-400 shrink-0">
+          Ganti Akun
+        </button>
+      </div>
+    </header>
+
+    <!-- NAVIGASI 4 TAB UTAMA -->
+    <nav class="bg-white border-b border-slate-200 sticky top-[58px] z-20">
+      <div class="flex max-w-md mx-auto text-xs text-slate-500">
+        <button onclick="switchTab('jadwal')" id="tab-jadwal" class="flex-1 py-3 text-center tab-active">Jadwal & Hari</button>
+        <button onclick="switchTab('rute')" id="tab-rute" class="flex-1 py-3 text-center">Kecamatan & Peta</button>
+        <button onclick="switchTab('toko')" id="tab-toko" class="flex-1 py-3 text-center">+ Toko</button>
+        <button onclick="switchTab('admin')" id="tab-admin" class="flex-1 py-3 text-center">Akun & Jam</button>
+      </div>
+    </nav>
+
+    <main class="max-w-md mx-auto p-4 space-y-4">
+
+      <!-- TAB 1: JADWAL HARIAN, HITUNG MUNDUR HARI & STATUS KUNJUNGAN -->
+      <section id="view-jadwal" class="space-y-3">
+        <div class="bg-white p-3 rounded-xl border border-slate-200 flex justify-between items-center text-xs">
+          <div>
+            <span class="text-slate-500">Kapasitas Hari Ini:</span>
+            <strong id="capacitySummary" class="text-blue-600 ml-1">0 / 0 Toko</strong>
+          </div>
+          <span id="workHoursSummary" class="text-[11px] text-slate-500 font-mono"></span>
+        </div>
+
+        <div id="scheduleList" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 2: URUTAN JALUR PER KECAMATAN & NAVIGASI EKSTERNAL -->
+      <section id="view-rute" class="hidden space-y-3">
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex justify-between items-center">
+            <div>
+              <h2 class="font-bold text-sm text-slate-800">Urutan Jalur per Kecamatan</h2>
+              <p class="text-[11px] text-slate-500">Dikelompokkan per kecamatan agar alur kunjungan searah.</p>
+            </div>
+            <button onclick="openAllMapsRoute()" class="bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold px-3 py-2 rounded-lg shadow">
+              Buka Rute Maps
+            </button>
+          </div>
+        </div>
+
+        <div id="districtRouteList" class="space-y-3"></div>
+      </section>
+
+      <!-- TAB 3: TAMBAH DATA TOKO MANUAL (MODUL 2) -->
+      <section id="view-toko" class="hidden">
+        <form onsubmit="handleAddStore(event)" class="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+          <h2 class="font-bold text-sm text-slate-800 border-b pb-2">Input Data Toko Baru</h2>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Toko *</label>
+            <input type="text" id="stName" required placeholder="Contoh: Toko Makmur Jaya" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Nama PIC Toko *</label>
+              <input type="text" id="stPic" required placeholder="Pak Hendra" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">No. Telepon Toko *</label>
+              <input type="tel" id="stPhone" required placeholder="081234567890" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kelurahan *</label>
+              <input type="text" id="stVillage" required placeholder="Kel. Sukajadi" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kecamatan *</label>
+              <input type="text" id="stDistrict" required placeholder="Kec. Sukajadi" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Kota / Kabupaten *</label>
+              <input type="text" id="stCity" required placeholder="Kota Bandung" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Provinsi *</label>
+              <input type="text" id="stProvince" required placeholder="Jawa Barat" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+            <div class="flex justify-between items-center">
+              <label class="text-xs font-semibold text-slate-700">Tautan Peta / Koordinat</label>
+              <button type="button" onclick="grabStoreGPS()" class="text-[11px] bg-slate-200 hover:bg-slate-300 px-2 py-1 rounded font-semibold">
+                Ambil GPS HP
+              </button>
+            </div>
+            <input type="url" id="stMapsUrl" placeholder="https://maps.google.com/?q=..." class="w-full border border-slate-300 rounded p-2 text-xs bg-white" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="number" step="any" id="stLat" placeholder="Lat (opsional)" class="w-full border border-slate-300 rounded p-2 text-xs bg-white" />
+              <input type="number" step="any" id="stLng" placeholder="Lng (opsional)" class="w-full border border-slate-300 rounded p-2 text-xs bg-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Sistem Pembayaran</label>
+              <select id="stPayment" onchange="toggleBillingField()" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                <option value="cash">Cash</option>
+                <option value="tempo">Tempo</option>
+              </select>
+            </div>
+            <div id="billingDayBox" class="hidden">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tgl Tagihan (1–31)</label>
+              <input type="number" id="stBillingDay" min="1" max="31" value="15" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Pola Order</label>
+              <select id="stOrderFreq" onchange="applyOrderRecommendation()" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+                <option value="bulanan">Order Bulanan</option>
+                <option value="tahunan">Order Tahunan</option>
+                <option value="rutin_mingguan">Rutin / Lainnya</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Rekomendasi Interval (Hari)</label>
+              <input type="number" id="stIntervalDays" min="1" max="365" value="30" required class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+            </div>
+          </div>
+
+          <p id="orderRecHint" class="text-[11px] text-blue-700 bg-blue-50 p-2 rounded border border-blue-100">
+            Rekomendasi kunjungan: setiap 30 hari (1x/bulan) + evaluasi menjelang tanggal jatuh tempo.
+          </p>
+
+          <button type="submit" class="w-full bg-blue-600 active:bg-blue-700 text-white font-bold py-3 rounded-xl shadow text-sm">
+            Simpan Toko & Masukkan ke Jadwal
+          </button>
+        </form>
+      </section>
+
+      <!-- TAB 4: KELOLA AKUN & JAM KERJA (MODUL 1 & 3) -->
+      <section id="view-admin" class="hidden space-y-4">
+        <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+          <h2 class="font-bold text-sm text-slate-800 border-b pb-2">Pengaturan Jam Kerja & Kapasitas Akun Aktif</h2>
+          <div class="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Jam Mulai</label>
+              <input type="time" id="cfgWorkStart" class="w-full border rounded-lg p-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Jam Pulang</label>
+              <input type="time" id="cfgWorkEnd" class="w-full border rounded-lg p-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Mulai Istirahat</label>
+              <input type="time" id="cfgBreakStart" class="w-full border rounded-lg p-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Selesai Istirahat</label>
+              <input type="time" id="cfgBreakEnd" class="w-full border rounded-lg p-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Maks. Toko / Hari</label>
+              <input type="number" id="cfgMaxStores" min="1" max="30" class="w-full border rounded-lg p-2" />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-600 mb-1">Durasi / Toko (Menit)</label>
+              <input type="number" id="cfgVisitMins" min="10" max="180" class="w-full border rounded-lg p-2" />
+            </div>
+          </div>
+          <button onclick="saveWorkConfig()" class="w-full bg-blue-600 text-white font-bold py-2.5 rounded-xl text-xs">
+            Simpan & Hitung Ulang Jam Target
+          </button>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 space-y-3">
+          <h2 class="font-bold text-sm text-slate-800 border-b pb-2">Kelola Akun Sales / Manager (HRD / Manager)</h2>
+          <form onsubmit="handleSaveAccount(event)" class="space-y-2 text-xs">
+            <input type="hidden" id="accEditId" />
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="accName" required placeholder="Nama Lengkap" class="border rounded-lg p-2" />
+              <input type="text" id="accUsername" required placeholder="ID / Username Login" class="border rounded-lg p-2" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="accArea" required placeholder="Wilayah / Area" class="border rounded-lg p-2" />
+              <select id="accRole" class="border rounded-lg p-2 bg-white">
+                <option value="sales">Sales</option>
+                <option value="manager">Manager / HRD</option>
+              </select>
+            </div>
+            <div class="flex gap-2">
+              <button type="submit" id="accSubmitBtn" class="flex-1 bg-slate-800 text-white font-bold py-2 rounded-lg">
+                + Tambah Akun
+              </button>
+              <button type="button" onclick="resetAccountForm()" class="bg-slate-100 text-slate-600 font-semibold px-3 py-2 rounded-lg">
+                Reset
+              </button>
+            </div>
+          </form>
+
+          <div id="adminAccountList" class="space-y-2 pt-2 border-t"></div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- MODAL CHECK-IN: CATATAN HASIL KUNJUNGAN & KOMPETITOR (MODUL 5) -->
+  <div id="checkInModal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl p-4 space-y-3 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-bold text-sm text-slate-800" id="ciStoreTitle">Catat Hasil Kunjungan</h3>
+        <button onclick="closeCheckInModal()" class="text-slate-400 font-bold text-lg">&times;</button>
+      </div>
+      <input type="hidden" id="ciScheduleId" />
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Hasil Kunjungan</label>
+        <select id="ciOutcome" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+          <option value="PO Masuk">PO Masuk</option>
+          <option value="Follow Up">Follow Up</option>
+          <option value="Jadwal Ulang Kirim Sample">Jadwal Ulang Kirim Sample</option>
+          <option value="Penagihan">Penagihan</option>
+          <option value="Toko Tutup">Toko Tutup</option>
+          <option value="Lainnya">Lainnya</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Kompetitor / Merek Lain yang Dipakai Toko</label>
+        <input type="text" id="ciCompetitor" placeholder="Contoh: Merek X, Brand Y" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Catatan Manual Hasil Kunjungan</label>
+        <textarea id="ciNotes" rows="3" placeholder="Detail order, pembayaran, atau tindak lanjut..." class="w-full border border-slate-300 rounded-lg p-2 text-sm"></textarea>
+      </div>
+
+      <div id="ciHistoryBox" class="bg-slate-50 p-2.5 rounded-lg border text-[11px] space-y-1"></div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeCheckInModal()" class="flex-1 bg-slate-100 text-slate-700 font-semibold py-2.5 rounded-xl text-xs">Batal</button>
+        <button onclick="saveCheckIn()" class="flex-1 bg-blue-600 text-white font-bold py-2.5 rounded-xl text-xs shadow">Simpan & Tandai Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL TUKAR / JADWAL ULANG (MODUL 3, 4 & 6) -->
+  <div id="rescheduleModal" class="fixed inset-0 bg-black/60 z-50 hidden flex items-end sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl p-4 space-y-3">
+      <div class="flex justify-between items-center border-b pb-2">
+        <h3 class="font-bold text-sm text-slate-800" id="rsStoreTitle">Tukar / Jadwal Ulang</h3>
+        <button onclick="closeRescheduleModal()" class="text-slate-400 font-bold text-lg">&times;</button>
+      </div>
+      <input type="hidden" id="rsScheduleId" />
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Metode Penjadwalan Ulang</label>
+        <select id="rsMode" onchange="renderRescheduleOptions()" class="w-full border border-slate-300 rounded-lg p-2 text-sm bg-white">
+          <option value="rekomendasi_rute">Rekomendasi Rute & Tanggal Cocok</option>
+          <option value="custom">Pilih Tanggal Custom</option>
+          <option value="tukar_jadwal">Tukar dengan Toko di Tanggal Mendatang</option>
+          <option value="bulan_berikutnya">Majukan / Pindahkan ke Bulan Berikutnya</option>
+        </select>
+      </div>
+
+      <div id="rsDynamicFields" class="space-y-2 text-xs"></div>
+
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1">Alasan / Catatan Perubahan</label>
+        <input type="text" id="rsReason" placeholder="Contoh: Rute searah kecamatan lain / toko minta minggu depan" class="w-full border border-slate-300 rounded-lg p-2 text-sm" />
+      </div>
+
+      <div class="flex gap-2 pt-1">
+        <button onclick="closeRescheduleModal()" class="flex-1 bg-slate-100 text-slate-700 font-semibold py-2.5 rounded-xl text-xs">Batal</button>
+        <button onclick="applyReschedule()" class="flex-1 bg-amber-600 text-white font-bold py-2.5 rounded-xl text-xs shadow">Terapkan Jadwal</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DAY_MS = 24 * 3600 * 1000;
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+
+    function offsetDateISO(days) {
+      return new Date(Date.now() + days * DAY_MS).toISOString().slice(0, 10);
+    }
+
+    function nextMonthDateISO(dayOfMonth = 5) {
+      const d = new Date();
+      const target = new Date(d.getFullYear(), d.getMonth() + 1, Math.min(dayOfMonth, 28));
+      return target.toISOString().slice(0, 10);
+    }
+
+    const SEED_ACCOUNTS = [
+      {
+        id: 'acc_mgr',
+        name: 'Rina (Manager/HRD)',
+        username: 'rina.mgr',
+        area: 'All Area',
+        role: 'manager',
+        workStart: '08:00',
+        breakStart: '12:00',
+        breakEnd: '13:00',
+        workEnd: '17:00',
+        maxStoresPerDay: 6,
+        visitMinutes: 45
+      },
+      {
+        id: 'acc_sales1',
+        name: 'Andi Saputra',
+        username: 'andi.sales',
+        area: 'Bandung Utara',
+        role: 'sales',
+        workStart: '08:00',
+        breakStart: '12:00',
+        breakEnd: '13:00',
+        workEnd: '17:00',
+        maxStoresPerDay: 5,
+        visitMinutes: 45
+      }
+    ];
+
+    const SEED_STORES = [
+      {
+        id: 'st_1',
+        salesId: 'acc_sales1',
+        name: 'Toko Sinar Pagi',
+        pic: 'Bu Sari',
+        phone: '08122334455',
+        village: 'Sukajadi',
+        district: 'Sukajadi',
+        city: 'Kota Bandung',
+        province: 'Jawa Barat',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=-6.8902,107.5958',
+        lat: -6.8902,
+        lng: 107.5958,
+        paymentType: 'tempo',
+        billingDay: 15,
+        orderFrequency: 'bulanan',
+        intervalDays: 30,
+        competitor: 'Merek A'
+      },
+      {
+        id: 'st_2',
+        salesId: 'acc_sales1',
+        name: 'Minimarket Ciumbuleuit',
+        pic: 'Pak Dedi',
+        phone: '08139876543',
+        village: 'Ciumbuleuit',
+        district: 'Cidadap',
+        city: 'Kota Bandung',
+        province: 'Jawa Barat',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=-6.8685,107.6041',
+        lat: -6.8685,
+        lng: 107.6041,
+        paymentType: 'cash',
+        billingDay: null,
+        orderFrequency: 'tahunan',
+        intervalDays: 90,
+        competitor: 'Merek B, Merek C'
+      },
+      {
+        id: 'st_3',
+        salesId: 'acc_sales1',
+        name: 'Toko Berkah Setiabudi',
+        pic: 'Pak Rudi',
+        phone: '08561122334',
+        village: 'Isola',
+        district: 'Sukajadi',
+        city: 'Kota Bandung',
+        province: 'Jawa Barat',
+        mapsUrl: 'https://www.google.com/maps/search/?api=1&query=-6.8615,107.5930',
+        lat: -6.8615,
+        lng: 107.5930,
+        paymentType: 'tempo',
+        billingDay: 20,
+        orderFrequency: 'bulanan',
+        intervalDays: 14,
+        competitor: 'Merek D'
+      }
+    ];
+
+    const SEED_SCHEDULES = [
+      {
+        id: 'sch_1',
+        salesId: 'acc_sales1',
+        storeId: 'st_1',
+        date: todayISO(),
+        plannedTime: '08:00',
+        nextDueDate: offsetDateISO(-1),
+        status: 'belum_dikunjungi',
+        noteInfo: ''
+      },
+      {
+        id: 'sch_2',
+        salesId: 'acc_sales1',
+        storeId: 'st_2',
+        date: todayISO(),
+        plannedTime: '08:45',
+        nextDueDate: offsetDateISO(5),
+        status: 'belum_dikunjungi',
+        noteInfo: ''
+      },
+      {
+        id: 'sch_3',
+        salesId: 'acc_sales1',
+        storeId: 'st_3',
+        date: offsetDateISO(2),
+        plannedTime: '09:00',
+        nextDueDate: offsetDateISO(12),
+        status: 'belum_dikunjungi',
+        noteInfo: ''
+      }
+    ];
+
+    let state = {
+      accounts: [],
+      stores: [],
+      schedules: [],
+      reports: [],
+      currentUserId: null
+    };
+
+    function loadState() {
+      const raw = localStorage.getItem('asisten_cerdas_sales_v1');
+      if (raw) {
+        state = JSON.parse(raw);
+      } else {
+        state = {
+          accounts: SEED_ACCOUNTS,
+          stores: SEED_STORES,
+          schedules: SEED_SCHEDULES,
+          reports: [],
+          currentUserId: null
+        };
+        persistState();
+      }
+    }
+
+    function persistState() {
+      localStorage.setItem('asisten_cerdas_sales_v1', JSON.stringify(state));
+    }
+
+    function currentUser() {
+      return state.accounts.find(a => a.id === state.currentUserId) || null;
+    }
+
+    function renderLoginScreen() {
+      const box = document.getElementById('loginAccountList');
+      box.innerHTML = state.accounts.map(acc => `
+        <button onclick="loginAs('${acc.id}')" class="w-full flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-left">
+          <div>
+            <div class="font-bold text-sm text-slate-800">${acc.name}</div>
+            <div class="text-[11px] text-slate-500">@${acc.username} • ${acc.area} • <span class="uppercase font-semibold">${acc.role}</span></div>
+          </div>
+          <span class="text-xs font-bold text-blue-600 bg-blue-100 px-2.5 py-1 rounded-lg">Masuk</span>
+        </button>
+      `).join('');
+    }
+
+    function loginAs(accId) {
+      state.currentUserId = accId;
+      persistState();
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('mainApp').classList.remove('hidden');
+      syncHeaderAndForms();
+      renderAll();
+    }
+
+    function logoutUser() {
+      state.currentUserId = null;
+      persistState();
+      document.getElementById('mainApp').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+      renderLoginScreen();
+    }
+
+    function syncHeaderAndForms() {
+      const u = currentUser();
+      if (!u) return;
+      document.getElementById('headerRoleBadge').innerText = u.role;
+      document.getElementById('headerSubInfo').innerText = `${u.name} • ${u.area} • ${new Date().toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}`;
+
+      document.getElementById('cfgWorkStart').value = u.workStart;
+      document.getElementById('cfgWorkEnd').value = u.workEnd;
+      document.getElementById('cfgBreakStart').value = u.breakStart;
+      document.getElementById('cfgBreakEnd').value = u.breakEnd;
+      document.getElementById('cfgMaxStores').value = u.maxStoresPerDay;
+      document.getElementById('cfgVisitMins').value = u.visitMinutes;
+
+      renderAdminAccounts();
+    }
+
+    function toMins(hhmm) {
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function toHHMM(mins) {
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+    }
+
+    function recalculateSlotsForDate(salesId, dateStr) {
+      const u = state.accounts.find(a => a.id === salesId);
+      if (!u) return;
+      const daySchedules = state.schedules
+        .filter(s => s.salesId === salesId && s.date === dateStr)
+        .sort((a, b) => a.plannedTime.localeCompare(b.plannedTime));
+
+      let cursor = toMins(u.workStart);
+      const breakStart = toMins(u.breakStart);
+      const breakEnd = toMins(u.breakEnd);
+      const workEnd = toMins(u.workEnd);
+      const dur = Number(u.visitMinutes) || 45;
+
+      daySchedules.forEach(sch => {
+        if (cursor >= breakStart && cursor < breakEnd) {
+          cursor = breakEnd;
+        }
+        if (cursor + dur > breakStart && cursor < breakStart) {
+          cursor = breakEnd;
+        }
+        sch.plannedTime = toHHMM(Math.min(cursor, workEnd - 15));
+        cursor += dur;
+      });
+    }
+
+    function saveWorkConfig() {
+      const u = currentUser();
+      if (!u) return;
+      u.workStart = document.getElementById('cfgWorkStart').value;
+      u.workEnd = document.getElementById('cfgWorkEnd').value;
+      u.breakStart = document.getElementById('cfgBreakStart').value;
+      u.breakEnd = document.getElementById('cfgBreakEnd').value;
+      u.maxStoresPerDay = parseInt(document.getElementById('cfgMaxStores').value, 10) || 5;
+      u.visitMinutes = parseInt(document.getElementById('cfgVisitMins').value, 10) || 45;
+
+      const targetSalesId = u.role === 'sales' ? u.id : (state.accounts.find(a => a.role === 'sales')?.id || u.id);
+      recalculateSlotsForDate(targetSalesId, todayISO());
+      persistState();
+      renderAll();
+      alert('Jam kerja & kapasitas diperbarui.');
+    }
+
+    function handleSaveAccount(e) {
+      e.preventDefault();
+      const editId = document.getElementById('accEditId').value;
+      const name = document.getElementById('accName').value.trim();
+      const username = document.getElementById('accUsername').value.trim();
+      const area = document.getElementById('accArea').value.trim();
+      const role = document.getElementById('accRole').value;
+
+      if (editId) {
+        const idx = state.accounts.findIndex(a => a.id === editId);
+        if (idx !== -1) {
+          state.accounts[idx] = { ...state.accounts[idx], name, username, area, role };
+        }
+      } else {
+        state.accounts.push({
+          id: 'acc_' + Date.now(),
+          name,
+          username,
+          area,
+          role,
+          workStart: '08:00',
+          breakStart: '12:00',
+          breakEnd: '13:00',
+          workEnd: '17:00',
+          maxStoresPerDay: 5,
+          visitMinutes: 45
+        });
+      }
+
+      persistState();
+      resetAccountForm();
+      renderAdminAccounts();
+      renderLoginScreen();
+      if (editId === state.currentUserId) syncHeaderAndForms();
+    }
+
+    function editAccount(id) {
+      const acc = state.accounts.find(a => a.id === id);
+      if (!acc) return;
+      document.getElementById('accEditId').value = acc.id;
+      document.getElementById('accName').value = acc.name;
+      document.getElementById('accUsername').value = acc.username;
+      document.getElementById('accArea').value = acc.area;
+      document.getElementById('accRole').value = acc.role;
+      document.getElementById('accSubmitBtn').innerText = 'Simpan Perubahan Akun';
+    }
+
+    function resetAccountForm() {
+      document.getElementById('accEditId').value = '';
+      document.getElementById('accName').value = '';
+      document.getElementById('accUsername').value = '';
+      document.getElementById('accArea').value = '';
+      document.getElementById('accRole').value = 'sales';
+      document.getElementById('accSubmitBtn').innerText = '+ Tambah Akun';
+    }
+
+    function renderAdminAccounts() {
+      const box = document.getElementById('adminAccountList');
+      box.innerHTML = state.accounts.map(acc => `
+        <div class="flex items-center justify-between p-2.5 rounded-lg border border-slate-100 bg-slate-50 text-xs">
+          <div>
+            <div class="font-bold text-slate-800">${acc.name} <span class="text-[10px] text-blue-600 uppercase">(${acc.role})</span></div>
+            <div class="text-[11px] text-slate-500">@${acc.username} • ${acc.area} • Maks ${acc.maxStoresPerDay} toko/hari</div>
+          </div>
+          <button onclick="editAccount('${acc.id}')" class="bg-white border border-slate-300 px-2.5 py-1 rounded font-semibold text-slate-700">
+            Edit
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function switchTab(tab) {
+      ['jadwal', 'rute', 'toko', 'admin'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.add('hidden');
+        document.getElementById(`tab-${t}`).classList.remove('tab-active');
+      });
+      document.getElementById(`view-${tab}`).classList.remove('hidden');
+      document.getElementById(`tab-${tab}`).classList.add('tab-active');
+      if (tab === 'rute') renderDistrictRoute();
+    }
+
+    function toggleBillingField() {
+      const isTempo = document.getElementById('stPayment').value === 'tempo';
+      document.getElementById('billingDayBox').classList.toggle('hidden', !isTempo);
+    }
+
+    function applyOrderRecommendation() {
+      const freq = document.getElementById('stOrderFreq').value;
+      const intervalInput = document.getElementById('stIntervalDays');
+      const hint = document.getElementById('orderRecHint');
+
+      if (freq === 'bulanan') {
+        intervalInput.value = 30;
+        hint.innerText = 'Rekomendasi kunjungan: setiap 30 hari (order bulanan) + cek jadwal tagihan bulan berjalan.';
+      } else if (freq === 'tahunan') {
+        intervalInput.value = 90;
+        hint.innerText = 'Rekomendasi kunjungan: triwulanan/berkala (90 hari) untuk menjaga relasi order tahunan.';
+      } else {
+        intervalInput.value = 7;
+        hint.innerText = 'Rekomendasi kunjungan: setiap 7 hari untuk toko dengan perputaran stok cepat.';
+      }
+    }
+
+    function grabStoreGPS() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(pos => {
+        document.getElementById('stLat').value = pos.coords.latitude.toFixed(6);
+        document.getElementById('stLng').value = pos.coords.longitude.toFixed(6);
+        if (!document.getElementById('stMapsUrl').value) {
+          document.getElementById('stMapsUrl').value = `https://www.google.com/maps/search/?api=1&query=${pos.coords.latitude},${pos.coords.longitude}`;
+        }
+      });
+    }
+
+    function handleAddStore(e) {
+      e.preventDefault();
+      const u = currentUser();
+      if (!u) return;
+      const salesId = u.role === 'sales' ? u.id : (state.accounts.find(a => a.role === 'sales')?.id || u.id);
+      const paymentType = document.getElementById('stPayment').value;
+      const billingDay = paymentType === 'tempo' ? parseInt(document.getElementById('stBillingDay').value, 10) : null;
+      const intervalDays = parseInt(document.getElementById('stIntervalDays').value, 10) || 30;
+      const lat = parseFloat(document.getElementById('stLat').value) || -6.9175;
+      const lng = parseFloat(document.getElementById('stLng').value) || 107.6191;
+      const mapsUrl = document.getElementById('stMapsUrl').value.trim() || `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
+
+      const storeId = 'st_' + Date.now();
+      state.stores.push({
+        id: storeId,
+        salesId,
+        name: document.getElementById('stName').value.trim(),
+        pic: document.getElementById('stPic').value.trim(),
+        phone: document.getElementById('stPhone').value.trim(),
+        village: document.getElementById('stVillage').value.trim(),
+        district: document.getElementById('stDistrict').value.trim(),
+        city: document.getElementById('stCity').value.trim(),
+        province: document.getElementById('stProvince').value.trim(),
+        mapsUrl,
+        lat,
+        lng,
+        paymentType,
+        billingDay,
+        orderFrequency: document.getElementById('stOrderFreq').value,
+        intervalDays,
+        competitor: ''
+      });
+
+      state.schedules.push({
+        id: 'sch_' + Date.now(),
+        salesId,
+        storeId,
+        date: todayISO(),
+        plannedTime: u.workStart || '08:00',
+        nextDueDate: offsetDateISO(intervalDays),
+        status: 'belum_dikunjungi',
+        noteInfo: ''
+      });
+
+      recalculateSlotsForDate(salesId, todayISO());
+      persistState();
+      e.target.reset();
+      toggleBillingField();
+      applyOrderRecommendation();
+      switchTab('jadwal');
+      renderAll();
+    }
+
+    function getDaysDiffFromToday(dateStr) {
+      const a = new Date(todayISO() + 'T00:00:00');
+      const b = new Date(dateStr + 'T00:00:00');
+      return Math.round((b - a) / DAY_MS);
+    }
+
+    function renderScheduleList() {
+      const u = currentUser();
+      if (!u) return;
+      const listEl = document.getElementById('scheduleList');
+
+      const visibleSchedules = u.role === 'sales'
+        ? state.schedules.filter(s => s.salesId === u.id)
+        : state.schedules;
+
+      const todayCount = visibleSchedules.filter(s => s.date === todayISO()).length;
+      document.getElementById('capacitySummary').innerText = `${todayCount} / ${u.maxStoresPerDay} Toko`;
+      document.getElementById('workHoursSummary').innerText = `${u.workStart}-${u.workEnd} (Ist. ${u.breakStart}-${u.breakEnd})`;
+
+      if (visibleSchedules.length === 0) {
+        listEl.innerHTML = `<div class="bg-white p-6 rounded-xl text-center text-xs text-slate-400">Belum ada jadwal kunjungan.</div>`;
+        return;
+      }
+
+      const sorted = [...visibleSchedules].sort((a, b) => a.date.localeCompare(b.date) || a.plannedTime.localeCompare(b.plannedTime));
+
+      listEl.innerHTML = sorted.map(sch => {
+        const st = state.stores.find(x => x.id === sch.storeId);
+        if (!st) return '';
+
+        const daysLeft = getDaysDiffFromToday(sch.nextDueDate);
+        const isOverdue = daysLeft < 0 && sch.status !== 'sudah_dikunjungi';
+        const countdownLabel = isOverdue
+          ? `Jatuh Tempo (${Math.abs(daysLeft)} hari lalu)`
+          : daysLeft === 0
+            ? 'Jatuh Tempo Hari Ini'
+            : `Sisa ${daysLeft} hari lagi`;
+
+        const payBadge = st.paymentType === 'tempo'
+          ? `Tempo • Tagihan Tgl ${st.billingDay}`
+          : 'Cash';
+
+        const isVisited = sch.status === 'sudah_dikunjungi';
+
+        return `
+          <div class="bg-white p-3.5 rounded-xl border ${isOverdue ? 'border-red-300' : 'border-slate-200'} shadow-sm space-y-2.5">
+            <div class="flex justify-between items-start gap-2">
+              <div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-mono font-bold bg-blue-50 text-blue-700 px-2 py-0.5 rounded">${sch.date} • ${sch.plannedTime}</span>
+                  <span class="text-[10px] font-semibold px-2 py-0.5 rounded ${isVisited ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-600'}">
+                    ${isVisited ? 'Sudah Dikunjungi' : 'Belum Dikunjungi'}
+                  </span>
+                </div>
+                <h3 class="font-bold text-sm text-slate-800 mt-1">${st.name}</h3>
+                <p class="text-[11px] text-slate-500">Kec. ${st.district}, ${st.village}, ${st.city} • PIC: ${st.pic} (${st.phone})</p>
+              </div>
+              <span class="text-[10px] font-bold px-2 py-1 rounded border shrink-0 ${isOverdue ? 'bg-red-100 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200'}">
+                ${countdownLabel}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 text-[10px]">
+              <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded font-medium">${payBadge}</span>
+              <span class="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded font-medium">Order: ${st.orderFrequency} (rek. ${st.intervalDays} hr)</span>
+              ${st.competitor ? `<span class="bg-rose-50 text-rose-700 px-2 py-0.5 rounded font-medium">Kompetitor: ${st.competitor}</span>` : ''}
+            </div>
+
+            ${sch.noteInfo ? `<p class="text-[11px] text-slate-600 bg-slate-50 p-2 rounded border border-slate-100 italic">${sch.noteInfo}</p>` : ''}
+
+            <div class="grid grid-cols-3 gap-1.5 pt-1 text-xs">
+              <button onclick="openCheckInModal('${sch.id}')" class="bg-blue-600 active:bg-blue-700 text-white font-bold py-2 rounded-lg">
+                ${isVisited ? 'Edit Hasil' : 'Check-In'}
+              </button>
+              <button onclick="openRescheduleModal('${sch.id}')" class="bg-amber-100 active:bg-amber-200 text-amber-800 font-semibold py-2 rounded-lg">
+                Tukar / Ulang
+              </button>
+              <a href="${st.mapsUrl}" target="_blank" class="bg-emerald-50 active:bg-emerald-100 text-emerald-700 font-semibold py-2 rounded-lg text-center border border-emerald-200">
+                Peta / Telp
+              </a>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openCheckInModal(schId) {
+      const sch = state.schedules.find(x => x.id === schId);
+      const st = sch ? state.stores.find(x => x.id === sch.storeId) : null;
+      if (!sch || !st) return;
+
+      document.getElementById('ciScheduleId').value = sch.id;
+      document.getElementById('ciStoreTitle').innerText = `Hasil Kunjungan • ${st.name}`;
+      document.getElementById('ciCompetitor').value = st.competitor || '';
+      document.getElementById('ciNotes').value = '';
+
+      const storeReports = state.reports.filter(r => r.storeId === st.id).slice(-3).reverse();
+      document.getElementById('ciHistoryBox').innerHTML = storeReports.length
+        ? `<div class="font-semibold text-slate-700">Riwayat Sebelumnya:</div>` + storeReports.map(r => `<div>• [${r.date}] <b>${r.outcome}</b>: ${r.notes} (Komp: ${r.competitor || '-'})</div>`).join('')
+        : `<div class="text-slate-400">Belum ada riwayat kunjungan tercatat untuk toko ini.</div>`;
+
+      document.getElementById('checkInModal').classList.remove('hidden');
+    }
+
+    function closeCheckInModal() {
+      document.getElementById('checkInModal').classList.add('hidden');
+    }
+
+    function saveCheckIn() {
+      const schId = document.getElementById('ciScheduleId').value;
+      const outcome = document.getElementById('ciOutcome').value;
+      const competitor = document.getElementById('ciCompetitor').value.trim();
+      const notes = document.getElementById('ciNotes').value.trim() || 'Tercatat tanpa detail tambahan.';
+
+      const sch = state.schedules.find(x => x.id === schId);
+      const st = sch ? state.stores.find(x => x.id === sch.storeId) : null;
+      if (!sch || !st) return;
+
+      sch.status = 'sudah_dikunjungi';
+      sch.nextDueDate = offsetDateISO(st.intervalDays || 30);
+      sch.noteInfo = `Hasil: ${outcome} — "${notes}"`;
+      st.competitor = competitor;
+
+      state.reports.push({
+        id: 'rep_' + Date.now(),
+        storeId: st.id,
+        salesId: sch.salesId,
+        date: todayISO(),
+        outcome,
+        competitor,
+        notes
+      });
+
+      persistState();
+      closeCheckInModal();
+      renderAll();
+    }
+
+    function openRescheduleModal(schId) {
+      const sch = state.schedules.find(x => x.id === schId);
+      const st = sch ? state.stores.find(x => x.id === sch.storeId) : null;
+      if (!sch || !st) return;
+
+      document.getElementById('rsScheduleId').value = sch.id;
+      document.getElementById('rsStoreTitle').innerText = `Jadwal Ulang • ${st.name}`;
+      document.getElementById('rsMode').value = 'rekomendasi_rute';
+      document.getElementById('rsReason').value = '';
+      renderRescheduleOptions();
+      document.getElementById('rescheduleModal').classList.remove('hidden');
+    }
+
+    function closeRescheduleModal() {
+      document.getElementById('rescheduleModal').classList.add('hidden');
+    }
+
+    function renderRescheduleOptions() {
+      const schId = document.getElementById('rsScheduleId').value;
+      const sch = state.schedules.find(x => x.id === schId);
+      const st = sch ? state.stores.find(x => x.id === sch.storeId) : null;
+      const mode = document.getElementById('rsMode').value;
+      const box = document.getElementById('rsDynamicFields');
+
+      if (!sch || !st) return;
+
+      if (mode === 'rekomendasi_rute') {
+        const sameDistrictFuture = state.schedules.find(x => {
+          const s2 = state.stores.find(t => t.id === x.storeId);
+          return x.id !== sch.id && s2 && s2.district.toLowerCase() === st.district.toLowerCase() && x.date >= todayISO();
+        });
+        const recDate = sameDistrictFuture ? sameDistrictFuture.date : offsetDateISO(2);
+        box.innerHTML = `
+          <div class="bg-blue-50 p-2.5 rounded-lg border border-blue-100 text-blue-800">
+            Rekomendasi tanggal & rute searah (Kec. <b>${st.district}</b>): <b>${recDate}</b>
+          </div>
+          <label class="block font-semibold text-slate-600">Konfirmasi Tanggal Rekomendasi:</label>
+          <input type="date" id="rsCustomDate" value="${recDate}" class="w-full border rounded-lg p-2 bg-white" />
+        `;
+      } else if (mode === 'custom') {
+        box.innerHTML = `
+          <label class="block font-semibold text-slate-600">Pilih Tanggal Baru:</label>
+          <input type="date" id="rsCustomDate" value="${offsetDateISO(3)}" class="w-full border rounded-lg p-2 bg-white" />
+        `;
+      } else if (mode === 'tukar_jadwal') {
+        const candidates = state.schedules.filter(x => x.id !== sch.id && x.date >= todayISO());
+        if (!candidates.length) {
+          box.innerHTML = `<div class="text-slate-500">Tidak ada jadwal toko mendatang untuk ditukar.</div>`;
+        } else {
+          box.innerHTML = `
+            <label class="block font-semibold text-slate-600">Pilih Toko Pasangan Tukar:</label>
+            <select id="rsSwapTargetId" class="w-full border rounded-lg p-2 bg-white">
+              ${candidates.map(c => {
+                const t = state.stores.find(z => z.id === c.storeId);
+                return `<option value="${c.id}">${t ? t.name : 'Toko'} (${c.date} • ${c.plannedTime})</option>`;
+              }).join('')}
+            </select>
+          `;
+        }
+      } else if (mode === 'bulan_berikutnya') {
+        const nextMo = nextMonthDateISO(st.billingDay || 5);
+        box.innerHTML = `
+          <label class="block font-semibold text-slate-600">Tanggal Bulan Berikutnya:</label>
+          <input type="date" id="rsCustomDate" value="${nextMo}" class="w-full border rounded-lg p-2 bg-white" />
+        `;
+      }
+    }
+
+    function applyReschedule() {
+      const schId = document.getElementById('rsScheduleId').value;
+      const mode = document.getElementById('rsMode').value;
+      const reason = document.getElementById('rsReason').value.trim() || 'Penyesuaian jadwal lapangan.';
+      const sch = state.schedules.find(x => x.id === schId);
+      if (!sch) return;
+
+      const oldDate = sch.date;
+
+      if (mode === 'tukar_jadwal') {
+        const targetId = document.getElementById('rsSwapTargetId')?.value;
+        const targetSch = state.schedules.find(x => x.id === targetId);
+        if (targetSch) {
+          const tempDate = sch.date;
+          const tempTime = sch.plannedTime;
+          sch.date = targetSch.date;
+          sch.plannedTime = targetSch.plannedTime;
+          targetSch.date = tempDate;
+          targetSch.plannedTime = tempTime;
+          sch.status = 'belum_dikunjungi';
+          sch.noteInfo = `Ditukar jadwal (${reason})`;
+          targetSch.noteInfo = `Ditukar jadwal (${reason})`;
+          recalculateSlotsForDate(sch.salesId, targetSch.date);
+        }
+      } else {
+        const newDate = document.getElementById('rsCustomDate')?.value || offsetDateISO(2);
+        sch.date = newDate;
+        sch.status = 'belum_dikunjungi';
+        sch.noteInfo = `Jadwal ulang (${mode}): ${reason}`;
+      }
+
+      recalculateSlotsForDate(sch.salesId, oldDate);
+      recalculateSlotsForDate(sch.salesId, sch.date);
+      persistState();
+      closeRescheduleModal();
+      renderAll();
+    }
+
+    function getDistrictSortedStores() {
+      const u = currentUser();
+      const base = u && u.role === 'sales'
+        ? state.stores.filter(s => s.salesId === u.id)
+        : [...state.stores];
+      return base.sort((a, b) => a.district.localeCompare(b.district) || a.name.localeCompare(b.name));
+    }
+
+    function renderDistrictRoute() {
+      const sorted = getDistrictSortedStores();
+      const box = document.getElementById('districtRouteList');
+      if (!sorted.length) {
+        box.innerHTML = `<div class="bg-white p-6 rounded-xl text-center text-xs text-slate-400">Belum ada data toko.</div>`;
+        return;
+      }
+
+      box.innerHTML = sorted.map((st, idx) => `
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-7 h-7 rounded-full bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+              ${idx + 1}
+            </div>
+            <div class="min-w-0">
+              <div class="text-[10px] font-bold text-blue-600 uppercase">Kec. ${st.district}</div>
+              <h4 class="font-bold text-sm text-slate-800 truncate">${st.name}</h4>
+              <p class="text-[11px] text-slate-500 truncate">${st.village}, ${st.city}, ${st.province}</p>
+            </div>
+          </div>
+          <div class="flex flex-col gap-1 shrink-0">
+            <a href="${st.mapsUrl}" target="_blank" class="bg-emerald-600 text-white text-[11px] font-bold px-2.5 py-1 rounded text-center">
+              Maps
+            </a>
+            <a href="tel:${st.phone}" class="bg-slate-100 text-slate-700 text-[11px] font-semibold px-2.5 py-1 rounded text-center border">
+              Telp
+            </a>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openAllMapsRoute() {
+      const sorted = getDistrictSortedStores();
+      if (!sorted.length) return;
+      const origin = `${sorted[0].lat},${sorted[0].lng}`;
+      const destination = `${sorted[sorted.length - 1].lat},${sorted[sorted.length - 1].lng}`;
+      const waypoints = sorted.slice(0, -1).map(s => `${s.lat},${s.lng}`).join('|');
+      const url = `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}&waypoints=${encodeURIComponent(waypoints)}&travelmode=driving`;
+      window.open(url, '_blank');
+    }
+
+    function renderAll() {
+      renderScheduleList();
+      renderDistrictRoute();
+    }
+
+    loadState();
+    if (state.currentUserId && state.accounts.some(a => a.id === state.currentUserId)) {
+      loginAs(state.currentUserId);
+    } else {
+      renderLoginScreen();
+    }
+  </script>
+</body>
+</html>
